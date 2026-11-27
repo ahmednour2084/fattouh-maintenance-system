@@ -151,10 +151,13 @@ footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-
         <div><label for="f_alt">رقم موبايل آخر</label><input type="tel" id="f_alt"></div>
         <div><label for="f_addr">العنوان / ملاحظات</label><input type="text" id="f_addr"></div>
       </div>
+      <div class="hint" id="custMatch" style="display:none"></div>
     </fieldset>
 
     <fieldset>
       <legend>بيانات الجهاز</legend>
+      <div id="knownDevWrap" style="display:none"><label for="f_knownDev">أجهزة العميل المسجلة (اختياري)</label>
+        <select id="f_knownDev"><option value="">-- جهاز جديد غير مسجل قبل كده --</option></select></div>
       <div class="row3">
         <div><label for="f_devtype">نوع الجهاز</label>
           <select id="f_devtype"><option>لابتوب</option><option>كمبيوتر</option><option>أخرى</option></select></div>
@@ -223,7 +226,7 @@ footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-
 <section class="view" id="view-tickets">
   <h2>كل التذاكر</h2>
   <div class="toolbar">
-    <div><label for="q">بحث (رقم تذكرة / اسم / موبايل / سيريال)</label><input type="text" id="q" placeholder="اكتب للبحث..."></div>
+    <div><label for="q">بحث (رقم تذكرة / كود عميل / اسم / موبايل / سيريال)</label><input type="text" id="q" placeholder="اكتب للبحث..."></div>
     <div><label for="fStatus">الحالة</label><select id="fStatus"></select></div>
     <div><label for="fScope">المدى</label><select id="fScope">
       <option value="active">الشغال بس (غير المسلّم)</option>
@@ -239,7 +242,7 @@ footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-
 <!-- ============ CUSTOMERS ============ -->
 <section class="view" id="view-customers">
   <h2>العملاء</h2>
-  <div class="toolbar"><div><label for="cq">بحث بالاسم أو الموبايل</label><input type="text" id="cq" placeholder="اكتب للبحث..."></div></div>
+  <div class="toolbar"><div><label for="cq">بحث بالكود أو الاسم أو الموبايل</label><input type="text" id="cq" placeholder="اكتب للبحث..."></div></div>
   <div id="customersTable"></div>
 </section>
 
@@ -279,7 +282,7 @@ footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-
 </section>
 </main>
 
-<footer class="note">نظام متابعة خدمات الصيانة الإلكتروني - نسخة 1.0 - بياناتك محفوظة على جهازك، مفيش أي حاجة بتترفع على الإنترنت.</footer>
+<footer class="note">نظام متابعة خدمات الصيانة الإلكتروني - نسخة 1.1 - بياناتك محفوظة على جهازك، مفيش أي حاجة بتترفع على الإنترنت.</footer>
 
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
 <div id="printArea"></div>
@@ -311,12 +314,16 @@ function loadDB(){
       if(d && Array.isArray(d.tickets)){
         d.settings = Object.assign({}, DEFAULT_SETTINGS, d.settings||{});
         d.seq = d.seq || {};
+        d.customers = Array.isArray(d.customers) ? d.customers : [];
+        d.devices = Array.isArray(d.devices) ? d.devices : [];
+        d.cseq = d.cseq || 0;
         d.lastExport = d.lastExport || null;
+        migrateLinks(d);
         return d;
       }
     }
   }catch(e){ console.warn("read failed", e); }
-  return {version:1, settings:Object.assign({}, DEFAULT_SETTINGS), tickets:[], seq:{}, lastExport:null};
+  return {version:1, settings:Object.assign({}, DEFAULT_SETTINGS), tickets:[], seq:{}, customers:[], devices:[], cseq:0, lastExport:null};
 }
 function saveDB(){
   try{ localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -329,6 +336,67 @@ function nextNumber(){
   const y2 = String(y).slice(2);
   db.seq[y] = (db.seq[y]||0) + 1;
   return (db.settings.prefix||"FCS") + "-" + y2 + "-" + pad(db.seq[y],4);
+}
+
+/* ============ العملاء والأجهزة ============ */
+function phoneKey(p){ return String(p==null?"":p).replace(/\D/g,""); }
+function nextCustomerCode(d){ d.cseq = (d.cseq||0)+1; return "C-"+pad(d.cseq,4); }
+function findByPhoneIn(d, phone){
+  const k = phoneKey(phone);
+  if(!k) return null;
+  return (d.customers||[]).find(c=> phoneKey(c.phone)===k || (c.altPhone && phoneKey(c.altPhone)===k)) || null;
+}
+function findCustomerByPhone(phone){ return findByPhoneIn(db, phone); }
+function ensureCustomer(name, phone, alt, addr){
+  let c = findCustomerByPhone(phone);
+  if(c){
+    if(alt && !c.altPhone) c.altPhone = alt;
+    if(addr && !c.address) c.address = addr;
+    return c;
+  }
+  c = {id:uid(), code:nextCustomerCode(db), name:name, phone:phone, altPhone:alt||"", address:addr||"", createdAt:nowISO()};
+  db.customers.push(c);
+  return c;
+}
+function findDeviceIn(d, customerId, dv){
+  const devs = (d.devices||[]).filter(x=>x.customerId===customerId);
+  const serial = String(dv.serial||"").trim().toLowerCase();
+  if(serial){
+    const m = devs.find(x=>String(x.serial||"").trim().toLowerCase()===serial);
+    if(m) return m;
+  }
+  const brand = String(dv.brand||"").trim().toLowerCase();
+  if(brand){
+    const m2 = devs.find(x=>String(x.brand||"").trim().toLowerCase()===brand && (x.type||"")===(dv.type||""));
+    if(m2) return m2;
+  }
+  return null;
+}
+function ensureDevice(customerId, dv){
+  let dev = findDeviceIn(db, customerId, dv);
+  if(dev) return dev;
+  dev = {id:uid(), customerId:customerId, type:dv.type||"", brand:dv.brand||"", serial:dv.serial||"", createdAt:nowISO()};
+  db.devices.push(dev);
+  return dev;
+}
+function custCode(cid){ const c = db.customers.find(x=>x.id===cid); return c ? c.code : ""; }
+function migrateLinks(d){
+  (d.tickets||[]).forEach(t=>{
+    const tc = t.customer||{};
+    let c = (d.customers||[]).find(x=>x.id===t.customerId) || findByPhoneIn(d, tc.phone);
+    if(!c){
+      c = {id:uid(), code:nextCustomerCode(d), name:tc.name||"", phone:tc.phone||"", altPhone:tc.altPhone||"", address:tc.address||"", createdAt:t.receivedAt||nowISO()};
+      d.customers.push(c);
+    }
+    t.customerId = c.id;
+    const dv = t.device||{};
+    let dev = (d.devices||[]).find(x=>x.id===t.deviceId && x.customerId===c.id) || findDeviceIn(d, c.id, dv);
+    if(!dev){
+      dev = {id:uid(), customerId:c.id, type:dv.type||"", brand:dv.brand||"", serial:dv.serial||"", createdAt:t.receivedAt||nowISO()};
+      d.devices.push(dev);
+    }
+    t.deviceId = dev.id;
+  });
 }
 function todayISO(){ const d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2); }
 function nowISO(){ const d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2)+"T"+pad(d.getHours(),2)+":"+pad(d.getMinutes(),2); }
@@ -425,7 +493,7 @@ function filteredTickets(){
     if(scope==="week" && daysSince(t.receivedAt)>7) return false;
     if(scope==="overdue" && !isOverdue(t)) return false;
     if(q){
-      const hay = [t.number,t.customer.name,t.customer.phone,t.customer.altPhone,t.device.serial,t.device.brand,t.device.issue,t.device.issueMore].join(" ").toLowerCase();
+      const hay = [t.number,custCode(t.customerId),t.customer.name,t.customer.phone,t.customer.altPhone,t.device.serial,t.device.brand,t.device.issue,t.device.issueMore].join(" ").toLowerCase();
       if(hay.indexOf(q)<0) return false;
     }
     return true;
@@ -452,27 +520,66 @@ function renderTickets(){
 }
 
 /* ============ العملاء ============ */
+function lastVisit(cid){
+  let last = "";
+  db.tickets.forEach(t=>{ if(t.customerId===cid && (t.receivedAt||"")>last) last = t.receivedAt; });
+  return last;
+}
 function renderCustomers(){
   const q = (byId("cq").value||"").trim().toLowerCase();
-  const map = {};
-  db.tickets.forEach(t=>{
-    const key = (t.customer.phone||t.customer.name||"?").replace(/\s/g,"");
-    if(!map[key]) map[key] = {name:t.customer.name, phone:t.customer.phone, alt:t.customer.altPhone, addr:t.customer.address, count:0, last:"", open:0};
-    const c = map[key];
-    c.count++;
-    if((t.receivedAt||"") > c.last) c.last = t.receivedAt;
-    if(t.status!=="delivered" && t.status!=="canceled") c.open++;
-  });
-  let list = Object.keys(map).map(k=>map[k]);
-  if(q) list = list.filter(c=>((c.name||"")+" "+(c.phone||"")+" "+(c.alt||"")).toLowerCase().indexOf(q)>=0);
-  list.sort((a,b)=> (b.last||"").localeCompare(a.last||""));
+  let list = db.customers.slice();
+  if(q) list = list.filter(c=>((c.code||"")+" "+(c.name||"")+" "+(c.phone||"")+" "+(c.altPhone||"")).toLowerCase().indexOf(q)>=0);
+  list.sort((a,b)=> lastVisit(b.id).localeCompare(lastVisit(a.id)));
   if(!list.length){ byId("customersTable").innerHTML = '<div class="empty">مفيش عملاء مسجلين لحد الآن.</div>'; return; }
-  let h = '<table><thead><tr><th>العميل</th><th>الموبايل</th><th>العنوان / ملاحظات</th><th>عدد الزيارات</th><th>أجهزة مفتوحة</th><th>آخر زيارة</th></tr></thead><tbody>';
+  let h = '<table><thead><tr><th>كود العميل</th><th>العميل</th><th>الموبايل</th><th>الأجهزة</th><th>الزيارات</th><th>مفتوحة</th><th>آخر زيارة</th></tr></thead><tbody>';
   list.forEach(c=>{
-    h += '<tr><td>'+esc(c.name)+'</td><td dir="ltr" style="text-align:right">'+esc(c.phone||"-")+(c.alt?'<br><small>'+esc(c.alt)+'</small>':'')+'</td>'+
-         '<td><small>'+esc(c.addr||"-")+'</small></td><td>'+c.count+'</td><td>'+c.open+'</td><td>'+fmtD(c.last)+'</td></tr>';
+    const ts = db.tickets.filter(t=>t.customerId===c.id);
+    const open = ts.filter(t=>t.status!=="delivered" && t.status!=="canceled").length;
+    const devs = db.devices.filter(d=>d.customerId===c.id).length;
+    h += '<tr><td><button class="linkbtn" data-cust="'+c.id+'">'+esc(c.code)+'</button></td>'+
+         '<td><b>'+esc(c.name)+'</b><br><small>'+esc(c.address||"")+'</small></td>'+
+         '<td dir="ltr" style="text-align:right">'+esc(c.phone||"-")+(c.altPhone?'<br><small>'+esc(c.altPhone)+'</small>':'')+'</td>'+
+         '<td>'+devs+'</td><td>'+ts.length+'</td><td>'+open+'</td><td>'+fmtD(lastVisit(c.id))+'</td></tr>';
   });
-  byId("customersTable").innerHTML = h + '</tbody></table><div class="hint">عدد العملاء: '+list.length+'</div>';
+  byId("customersTable").innerHTML = h + '</tbody></table><div class="hint">عدد العملاء: '+list.length+' - اضغط على كود العميل لعرض أجهزته وتاريخ كل جهاز.</div>';
+}
+function openCustomer(id){
+  const c = db.customers.find(x=>x.id===id);
+  if(!c) return;
+  const ts = db.tickets.filter(t=>t.customerId===id).sort((a,b)=>(b.receivedAt||"").localeCompare(a.receivedAt||""));
+  const devs = db.devices.filter(d=>d.customerId===id);
+  let devHtml = "";
+  devs.forEach(d=>{
+    const dts = ts.filter(t=>t.deviceId===d.id);
+    const rows = dts.map(t=>'<tr><td><button class="linkbtn" data-open="'+t.id+'">'+esc(t.number)+'</button></td><td>'+fmtD(t.receivedAt)+'</td><td><small>'+esc(t.device.issue||"-")+'</small></td><td>'+badge(t.status)+'</td><td>'+(Number(t.cost)||0 ? Number(t.cost).toLocaleString("en-US")+" ج":"-")+'</td></tr>').join("");
+    devHtml += '<h3 style="margin-top:14px">'+esc((d.type||"جهاز")+" - "+(d.brand||"بدون موديل"))+(d.serial?' <small dir="ltr">'+esc(d.serial)+'</small>':'')+' <small>('+dts.length+' زيارة)</small></h3>'+
+      (dts.length? '<table><thead><tr><th>التذكرة</th><th>التاريخ</th><th>العطل</th><th>الحالة</th><th>التكلفة</th></tr></thead><tbody>'+rows+'</tbody></table>' : '<div class="hint">الجهاز ده لسه مالوش تذاكر.</div>');
+  });
+  if(!devs.length) devHtml = '<div class="empty">مفيش أجهزة مسجلة للعميل ده.</div>';
+  byId("modalBox").innerHTML =
+    '<button class="x" id="mClose">✕</button>'+
+    '<h2 style="margin-bottom:2px">'+esc(c.code)+' - '+esc(c.name)+'</h2>'+
+    '<div class="kv">'+
+      '<div>كود العميل</div><div><b>'+esc(c.code)+'</b></div>'+
+      '<div>الموبايل</div><div dir="ltr" style="text-align:right">'+esc(c.phone||"-")+(c.altPhone?' / '+esc(c.altPhone):'')+'</div>'+
+      '<div>العنوان / ملاحظات</div><div>'+esc(c.address||"-")+'</div>'+
+      '<div>عدد الأجهزة</div><div>'+devs.length+'</div>'+
+      '<div>عدد الزيارات</div><div>'+ts.length+'</div>'+
+      '<div>أول زيارة</div><div>'+fmtD(c.createdAt)+'</div>'+
+    '</div>'+
+    '<div class="actions"><button class="btn teal" id="mNewTicket">تذكرة جديدة للعميل ده</button></div>'+
+    '<h3>الأجهزة وتاريخ المشاكل</h3>'+devHtml;
+  byId("modal").classList.add("open");
+  byId("mClose").onclick = closeModal;
+  byId("mNewTicket").onclick = function(){
+    closeModal();
+    document.querySelector('nav.tabs button[data-view="new"]').click();
+    byId("f_phone").value = c.phone||"";
+    refreshCustomerMatch();
+    byId("f_name").value = c.name||"";
+    if(c.altPhone) byId("f_alt").value = c.altPhone;
+    if(c.address) byId("f_addr").value = c.address;
+  };
 }
 </script>
 <script>
@@ -480,6 +587,47 @@ function renderCustomers(){
 /* ============ تذكرة جديدة ============ */
 byId("f_issue").addEventListener("input", function(){
   byId("issueMoreWrap").style.display = this.value.trim() ? "block" : "none";
+});
+
+/* التعرف على العميل المسجل من رقم الموبايل */
+let formCustomer = null;
+function refreshCustomerMatch(){
+  const c = findCustomerByPhone(byId("f_phone").value);
+  formCustomer = c;
+  const hint = byId("custMatch");
+  const wrap = byId("knownDevWrap");
+  if(c){
+    const devs = db.devices.filter(d=>d.customerId===c.id);
+    const visits = db.tickets.filter(t=>t.customerId===c.id).length;
+    hint.style.display = "block";
+    hint.innerHTML = "عميل مسجل: <b>"+esc(c.code)+"</b> - "+esc(c.name)+" ("+visits+" زيارة، "+devs.length+" جهاز). التذكرة هتتربط بحسابه تلقائيًا.";
+    if(!byId("f_name").value.trim()) byId("f_name").value = c.name||"";
+    if(!byId("f_alt").value.trim() && c.altPhone) byId("f_alt").value = c.altPhone;
+    if(!byId("f_addr").value.trim() && c.address) byId("f_addr").value = c.address;
+    const sel = byId("f_knownDev");
+    sel.innerHTML = '<option value="">-- جهاز جديد غير مسجل قبل كده --</option>' +
+      devs.map(d=>{
+        const n = db.tickets.filter(t=>t.deviceId===d.id).length;
+        return '<option value="'+d.id+'">'+esc((d.type||"جهاز")+" "+(d.brand||""))+(d.serial?' - سيريال '+esc(d.serial):'')+' ('+n+' زيارة)</option>';
+      }).join("");
+    wrap.style.display = devs.length ? "block" : "none";
+  } else {
+    hint.style.display = "none";
+    wrap.style.display = "none";
+  }
+}
+byId("f_phone").addEventListener("input", refreshCustomerMatch);
+byId("f_knownDev").addEventListener("change", function(){
+  const d = db.devices.find(x=>x.id===this.value);
+  if(!d) return;
+  if(d.type) byId("f_devtype").value = d.type;
+  byId("f_brand").value = d.brand||"";
+  byId("f_serial").value = d.serial||"";
+});
+byId("ticketForm").addEventListener("reset", function(){
+  formCustomer = null;
+  byId("custMatch").style.display = "none";
+  byId("knownDevWrap").style.display = "none";
 });
 
 byId("ticketForm").addEventListener("submit", function(ev){
@@ -490,12 +638,20 @@ byId("ticketForm").addEventListener("submit", function(ev){
   const acc = Array.prototype.slice.call(document.querySelectorAll("#accBox input:checked")).map(i=>i.value);
   const other = byId("f_accOther").value.trim();
   if(other) acc.push(other);
+  const knownDevId = byId("f_knownDev").value;
+  const cust = ensureCustomer(name, phone, byId("f_alt").value.trim(), byId("f_addr").value.trim());
+  let devRec = knownDevId ? db.devices.find(d=>d.id===knownDevId && d.customerId===cust.id) : null;
+  if(!devRec) devRec = ensureDevice(cust.id, {type:byId("f_devtype").value, brand:byId("f_brand").value.trim(), serial:byId("f_serial").value.trim()});
+  if(byId("f_serial").value.trim()) devRec.serial = byId("f_serial").value.trim();
+  if(byId("f_brand").value.trim()) devRec.brand = byId("f_brand").value.trim();
   const t = {
     id: uid(),
     number: nextNumber(),
     receivedAt: nowISO(),
     status: "new",
-    customer: {name:name, phone:phone, altPhone:byId("f_alt").value.trim(), address:byId("f_addr").value.trim()},
+    customerId: cust.id,
+    deviceId: devRec.id,
+    customer: {name:cust.name||name, phone:cust.phone||phone, altPhone:byId("f_alt").value.trim(), address:byId("f_addr").value.trim()},
     device: {
       type: byId("f_devtype").value, brand: byId("f_brand").value.trim(), serial: byId("f_serial").value.trim(),
       condition: byId("f_cond").value, issue: byId("f_issue").value.trim(), issueMore: byId("f_issueMore").value.trim()
@@ -514,6 +670,9 @@ byId("ticketForm").addEventListener("submit", function(ev){
   db.tickets.push(t);
   saveDB();
   this.reset();
+  formCustomer = null;
+  byId("custMatch").style.display = "none";
+  byId("knownDevWrap").style.display = "none";
   byId("issueMoreWrap").style.display = "none";
   renderDash();
   openTicket(t.id, true);
@@ -534,7 +693,7 @@ function openTicket(id, justCreated){
     '<h2 style="margin-bottom:2px">'+esc(t.number)+(justCreated?' <span class="badge" style="background:#15803d">تم الحفظ</span>':'')+'</h2>'+
     '<div style="margin:4px 0 10px">'+badge(t.status)+(isOverdue(t)?' <span class="badge" style="background:#b45309">متأخرة</span>':'')+'</div>'+
     '<div class="kv">'+
-      '<div>العميل</div><div>'+esc(t.customer.name)+'</div>'+
+      '<div>العميل</div><div>'+esc(t.customer.name)+(t.customerId?' <button class="linkbtn" data-cust="'+t.customerId+'">'+esc(custCode(t.customerId))+'</button>':'')+'</div>'+
       '<div>الموبايل</div><div dir="ltr" style="text-align:right">'+esc(t.customer.phone)+(t.customer.altPhone?' / '+esc(t.customer.altPhone):'')+'</div>'+
       '<div>العنوان / ملاحظات</div><div>'+esc(t.customer.address||"-")+'</div>'+
       '<div>الجهاز</div><div>'+esc(t.device.type)+' - '+esc(t.device.brand||"-")+'</div>'+
@@ -549,6 +708,7 @@ function openTicket(id, justCreated){
       '<div>البيانات</div><div>'+esc(DATA_CHOICES[t.dataChoice]||"-")+'</div>'+
       '<div>الفني</div><div>'+esc(t.tech||"-")+'</div>'+
     '</div>'+
+    deviceHistoryHtml(t)+
     '<fieldset><legend>تحديث سريع</legend>'+
       '<div class="row3">'+
         '<div><label for="m_status">الحالة</label><select id="m_status">'+opt+'</select></div>'+
@@ -583,6 +743,13 @@ function openTicket(id, justCreated){
       saveDB(); closeModal(); renderAll();
     }
   };
+}
+function deviceHistoryHtml(t){
+  if(!t.deviceId) return "";
+  const others = db.tickets.filter(x=>x.deviceId===t.deviceId && x.id!==t.id).sort((a,b)=>(b.receivedAt||"").localeCompare(a.receivedAt||""));
+  if(!others.length) return "";
+  const rows = others.map(o=>'<tr><td><button class="linkbtn" data-open="'+o.id+'">'+esc(o.number)+'</button></td><td>'+fmtD(o.receivedAt)+'</td><td><small>'+esc(o.device.issue||"-")+'</small></td><td>'+badge(o.status)+'</td></tr>').join("");
+  return '<fieldset><legend>تاريخ مشاكل الجهاز ده ('+others.length+' زيارة سابقة)</legend><table><thead><tr><th>التذكرة</th><th>التاريخ</th><th>العطل</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></fieldset>';
 }
 function closeModal(){ byId("modal").classList.remove("open"); byId("modalBox").innerHTML = ""; }
 byId("modal").addEventListener("click", function(e){ if(e.target===this) closeModal(); });
@@ -637,7 +804,7 @@ function printSheet(id){
   '<div class="sheet">'+
     '<div class="hd"><div class="st">'+esc(s.name)+'</div><div class="br">'+esc(s.branch)+(s.phone?' - ت: '+esc(s.phone):'')+'</div>'+
     '<div class="ti">ورقة استلام جهاز للصيانة</div></div>'+
-    '<div class="meta"><span><b>رقم التذكرة:</b> '+esc(t.number)+'</span><span><b>التاريخ:</b> '+fmtD(t.receivedAt)+'</span><span><b>وقت الاستلام:</b> '+tm+'</span></div>'+
+    '<div class="meta"><span><b>رقم التذكرة:</b> '+esc(t.number)+'</span><span><b>كود العميل:</b> '+esc(custCode(t.customerId)||"-")+'</span><span><b>التاريخ:</b> '+fmtD(t.receivedAt)+'</span><span><b>وقت الاستلام:</b> '+tm+'</span></div>'+
     '<h4>بيانات العميل</h4>'+
     '<table><tr><td class="l">اسم العميل</td><td>'+esc(t.customer.name)+'</td><td class="l">رقم الموبايل</td><td dir="ltr">'+esc(t.customer.phone)+'</td></tr>'+
     '<tr><td class="l">رقم موبايل آخر</td><td>'+esc(t.customer.altPhone||"")+'</td><td class="l">العنوان / ملاحظات</td><td>'+esc(t.customer.address||"")+'</td></tr></table>'+
@@ -702,8 +869,8 @@ byId("exportJson").onclick = function(){
   fillSettings();
 };
 byId("exportCsv").onclick = function(){
-  const head = ["رقم التذكرة","تاريخ الاستلام","العميل","الموبايل","الجهاز","الماركة","السيريال","العطل","الحالة","التكلفة","العربون","موعد التسليم","الفني"];
-  const rows = db.tickets.map(t=>[t.number,fmtD(t.receivedAt),t.customer.name,t.customer.phone,t.device.type,t.device.brand,t.device.serial,(t.device.issue||"").replace(/[\r\n]+/g," "),statusMeta(t.status).t,t.cost,t.deposit,t.expectedDelivery,t.tech]);
+  const head = ["رقم التذكرة","كود العميل","تاريخ الاستلام","العميل","الموبايل","الجهاز","الماركة","السيريال","العطل","الحالة","التكلفة","العربون","موعد التسليم","الفني"];
+  const rows = db.tickets.map(t=>[t.number,custCode(t.customerId),fmtD(t.receivedAt),t.customer.name,t.customer.phone,t.device.type,t.device.brand,t.device.serial,(t.device.issue||"").replace(/[\r\n]+/g," "),statusMeta(t.status).t,t.cost,t.deposit,t.expectedDelivery,t.tech]);
   const csv = "\uFEFF" + [head].concat(rows).map(r=>r.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
   download("tickets-"+todayISO()+".csv", csv, "text/csv;charset=utf-8");
 };
@@ -717,7 +884,9 @@ byId("importFile").addEventListener("change", function(){
       if(!d || !Array.isArray(d.tickets)) throw new Error("ملف غير صالح");
       const ok = confirm("هيتم استبدال البيانات الحالية ("+db.tickets.length+" تذكرة) بالنسخة الاحتياطية ("+d.tickets.length+" تذكرة). نكمل؟");
       if(!ok) return;
-      db = {version:1, settings:Object.assign({},DEFAULT_SETTINGS,d.settings||{}), tickets:d.tickets, seq:d.seq||{}, lastExport:db.lastExport};
+      db = {version:1, settings:Object.assign({},DEFAULT_SETTINGS,d.settings||{}), tickets:d.tickets, seq:d.seq||{},
+            customers:Array.isArray(d.customers)?d.customers:[], devices:Array.isArray(d.devices)?d.devices:[], cseq:d.cseq||0, lastExport:db.lastExport};
+      migrateLinks(db);
       saveDB(); renderAll(); fillSettings(); alert("تم استرجاع النسخة الاحتياطية.");
     }catch(e){ alert("مش قادر أقرأ الملف: "+(e.message||e)); }
   };
@@ -727,7 +896,7 @@ byId("importFile").addEventListener("change", function(){
 byId("wipe").onclick = function(){
   if(!confirm("هيتم مسح كل التذاكر والإعدادات من المتصفح. متأكد؟")) return;
   if(!confirm("آخر تأكيد: مفيش رجوع بعد المسح إلا لو عندك نسخة احتياطية. نمسح؟")) return;
-  db = {version:1, settings:Object.assign({},DEFAULT_SETTINGS), tickets:[], seq:{}, lastExport:null};
+  db = {version:1, settings:Object.assign({},DEFAULT_SETTINGS), tickets:[], seq:{}, customers:[], devices:[], cseq:0, lastExport:null};
   saveDB(); renderAll(); fillSettings(); alert("تم المسح.");
 };
 
@@ -740,6 +909,8 @@ function renderAll(){
 document.addEventListener("click", function(e){
   const b = e.target.closest("[data-open]");
   if(b) openTicket(b.getAttribute("data-open"));
+  const cb = e.target.closest("[data-cust]");
+  if(cb) openCustomer(cb.getAttribute("data-cust"));
 });
 byId("q").addEventListener("input", renderTickets);
 byId("fStatus").addEventListener("change", renderTickets);
