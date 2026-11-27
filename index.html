@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام متابعة خدمات الصيانة الإلكتروني - فتوح كمبيو ستور</title>
+<style>
+:root{
+  --navy:#1f3a5f; --navy2:#16304f; --teal:#0f766e; --bg:#f4f6f9; --card:#ffffff;
+  --line:#dbe2ea; --text:#16202b; --muted:#64748b; --warn:#b45309; --danger:#b91c1c; --ok:#15803d;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;line-height:1.6}
+a{color:var(--teal)}
+header.app{background:linear-gradient(135deg,var(--navy),#2b548a);color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(15,30,50,.15)}
+header.app h1{font-size:18px;margin:0;font-weight:700}
+header.app .sub{font-size:12px;opacity:.85}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0;max-width:1180px;margin:0 auto}
+nav.tabs button{background:#e7ecf3;border:1px solid var(--line);border-bottom:none;padding:9px 16px;border-radius:10px 10px 0 0;font-family:inherit;font-size:14px;cursor:pointer;color:#334155}
+nav.tabs button.active{background:var(--card);color:var(--navy);font-weight:700;box-shadow:0 -2px 0 var(--teal) inset}
+main{max-width:1180px;margin:0 auto;padding:0 14px 60px}
+section.view{display:none;background:var(--card);border:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);padding:18px}
+section.view.active{display:block}
+h2{font-size:17px;margin:0 0 12px;color:var(--navy)}
+h3{font-size:15px;margin:18px 0 8px;color:var(--navy)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+.stat{background:#fff;border:1px solid var(--line);border-right:5px solid var(--navy);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:24px;line-height:1.2;color:var(--navy)}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.warn{border-right-color:var(--warn)} .stat.danger{border-right-color:var(--danger)} .stat.ok{border-right-color:var(--ok)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px 16px;margin:0 0 14px}
+legend{font-weight:700;color:var(--navy);padding:0 6px;font-size:14px}
+label{display:block;font-size:13px;color:#334155;margin:8px 0 4px;font-weight:600}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],select,textarea{
+  width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;font-family:inherit;font-size:14px;background:#fff;color:var(--text)}
+textarea{min-height:64px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:700px){.row,.row3{grid-template-columns:1fr}}
+.checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:6px}
+.checks label{display:flex;align-items:center;gap:6px;font-weight:500;margin:0;background:#f8fafc;border:1px solid var(--line);padding:6px 10px;border-radius:8px;cursor:pointer}
+.checks input{accent-color:var(--teal);width:16px;height:16px}
+button.btn{background:var(--navy);color:#fff;border:none;padding:10px 18px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+button.btn:hover{background:var(--navy2)}
+button.btn.teal{background:var(--teal)} button.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.btn.danger{background:var(--danger)} button.btn.small{padding:6px 12px;font-size:13px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.hint{font-size:12.5px;color:var(--muted);background:#f8fafc;border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin:10px 0}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.toolbar>div{flex:1;min-width:150px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right;vertical-align:top}
+th{background:#f1f5f9;color:#334155;font-size:12.5px;position:sticky;top:0}
+tbody tr:hover{background:#f8fafc}
+tbody tr.overdue td{background:#fff7ed}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;color:#fff;white-space:nowrap}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;font-size:14px}
+.linkbtn{background:none;border:none;color:var(--teal);cursor:pointer;font-family:inherit;font-size:13px;text-decoration:underline;padding:0}
+.modal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:none;align-items:flex-start;justify-content:center;padding:20px;z-index:50;overflow:auto}
+.modal.open{display:flex}
+.modal .box{background:#fff;border-radius:14px;max-width:820px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal .box .x{float:left;background:#eef2f7;border:none;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:16px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:13.5px;margin:8px 0}
+.kv div:nth-child(odd){color:var(--muted)}
+.timeline{list-style:none;padding:0;margin:8px 0 0;font-size:13px}
+.timeline li{border-right:3px solid var(--line);padding:4px 10px;margin-bottom:6px;background:#f8fafc;border-radius:0 8px 8px 0}
+.timeline small{color:var(--muted);display:block}
+footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-size:12px;text-align:center}
+#printArea{display:none}
+@media print{
+  body{background:#fff}
+  header.app,nav.tabs,main,footer.note,.modal{display:none !important}
+  #printArea{display:block !important}
+  @page{size:A5;margin:6mm}
+}
+/* ---------- print sheet ---------- */
+.sheet{font-family:Tahoma,Arial,sans-serif;color:#111;font-size:8.2pt}
+.sheet .hd{text-align:center;border-bottom:2px solid #1f3a5f;padding-bottom:2mm;margin-bottom:2mm}
+.sheet .hd .st{font-size:14pt;font-weight:700;color:#1f3a5f}
+.sheet .hd .br{font-size:8.5pt;color:#444}
+.sheet .hd .ti{font-size:10.5pt;font-weight:700;margin-top:1mm}
+.sheet .meta{display:flex;justify-content:space-between;border:1px solid #333;padding:1.5mm 2mm;font-size:8.2pt;margin-bottom:2.5mm}
+.sheet h4{margin:1.8mm 0 .8mm;font-size:9pt;color:#1f3a5f;border-right:3px solid #1f3a5f;padding-right:2mm}
+.sheet table{width:100%;border-collapse:collapse;font-size:8pt;table-layout:fixed}
+.sheet td{border:1px solid #555;padding:1mm 1.5mm;vertical-align:top}
+.sheet td.l{background:#eef3f9;font-weight:700;width:26%}
+.sheet .line{min-height:5.5mm}
+.sheet .box{border:1px solid #555;padding:1.2mm 1.8mm;font-size:7.6pt;margin-top:.8mm}
+.sheet .warn{border:1.4px solid #b45309;background:#fff8e6;padding:1.2mm 1.8mm;font-size:7.6pt;margin-top:1.5mm}
+.sheet .sign{display:flex;gap:4mm;margin-top:2mm}
+.sheet .sign>div{flex:1;border:1px solid #555;padding:1.2mm;font-size:7.6pt;min-height:11mm}
+.sheet .sigline{margin-top:8mm;border-bottom:1px dashed #444;height:0;border-top:0;border-left:0;border-right:0}
+.sheet .foot{margin-top:1.5mm;font-size:6.8pt;color:#555;text-align:center}
+/* ---------- print label ---------- */
+.label{width:70mm;border:2px solid #1f3a5f;border-radius:3mm;padding:3mm;font-family:Tahoma,Arial,sans-serif}
+.label .n{font-size:15pt;font-weight:700;color:#1f3a5f;direction:ltr;text-align:left}
+.label .r{font-size:9pt;margin-top:1mm}
+</style>
+</head>
+<body>
+<header class="app">
+  <div>
+    <h1>نظام متابعة خدمات الصيانة الإلكتروني</h1>
+    <div class="sub" id="storeLine">فتوح كمبيو ستور - بلبيس</div>
+  </div>
+  <div class="sub" id="todayLine"></div>
+</header>
+
+<nav class="tabs">
+  <button data-view="dash" class="active">لوحة المتابعة</button>
+  <button data-view="new">تذكرة جديدة</button>
+  <button data-view="tickets">التذاكر</button>
+  <button data-view="customers">العملاء</button>
+  <button data-view="settings">الإعدادات والنسخ الاحتياطي</button>
+</nav>
+
+<main>
+<!-- ============ DASHBOARD ============ -->
+<section class="view active" id="view-dash">
+  <h2>لوحة المتابعة</h2>
+  <div class="cards" id="statCards"></div>
+  <div class="grid2" style="margin-top:14px">
+    <div>
+      <h3>أجهزة جاهزة للتسليم</h3>
+      <div id="readyList"></div>
+    </div>
+    <div>
+      <h3>متابعات مطلوبة (متأخرة أو بانتظار العميل)</h3>
+      <div id="alertList"></div>
+    </div>
+  </div>
+  <div class="hint" id="backupHint"></div>
+</section>
+
+<!-- ============ NEW TICKET ============ -->
+<section class="view" id="view-new">
+  <h2>تذكرة استلام جديدة</h2>
+  <form id="ticketForm" autocomplete="off">
+    <fieldset>
+      <legend>بيانات العميل</legend>
+      <div class="row">
+        <div><label for="f_name">اسم العميل *</label><input type="text" id="f_name" required></div>
+        <div><label for="f_phone">رقم الموبايل *</label><input type="tel" id="f_phone" required placeholder="01xxxxxxxxx"></div>
+      </div>
+      <div class="row">
+        <div><label for="f_alt">رقم موبايل آخر</label><input type="tel" id="f_alt"></div>
+        <div><label for="f_addr">العنوان / ملاحظات</label><input type="text" id="f_addr"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>بيانات الجهاز</legend>
+      <div class="row3">
+        <div><label for="f_devtype">نوع الجهاز</label>
+          <select id="f_devtype"><option>لابتوب</option><option>كمبيوتر</option><option>أخرى</option></select></div>
+        <div><label for="f_brand">الماركة / الموديل</label><input type="text" id="f_brand" placeholder="مثال: Dell G15 5515"></div>
+        <div><label for="f_serial">السيريال</label><input type="text" id="f_serial"></div>
+      </div>
+      <div class="row">
+        <div><label for="f_cond">حالة الجهاز الخارجية</label>
+          <select id="f_cond"><option>سليم</option><option>كسور / خدوش</option><option>أخرى</option></select></div>
+        <div><label for="f_issue">العطل المذكور من العميل</label><input type="text" id="f_issue" placeholder="وصف سريع للأعراض"></div>
+      </div>
+      <div id="issueMoreWrap" style="display:none"><label for="f_issueMore">تفاصيل إضافية عن العطل</label><textarea id="f_issueMore"></textarea></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>الملحقات المستلمة</legend>
+      <div class="checks" id="accBox">
+        <label><input type="checkbox" value="شاحن"> شاحن</label>
+        <label><input type="checkbox" value="بطارية"> بطارية</label>
+        <label><input type="checkbox" value="شنطة"> شنطة</label>
+        <label><input type="checkbox" value="ماوس"> ماوس</label>
+        <label><input type="checkbox" value="هارد / فلاشة"> هارد / فلاشة</label>
+        <label><input type="checkbox" value="كابلات"> كابلات</label>
+        <label><input type="checkbox" value="كيبورد"> كيبورد</label>
+      </div>
+      <div class="row"><div><label for="f_accOther">ملحقات أخرى</label><input type="text" id="f_accOther" placeholder="اكتب أي حاجة تانية"></div></div>
+      <div class="hint">لا تُكتب كلمات المرور في النظام. لو لازم تسليمها، العميل يكتبها بنفسه على الجهاز.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>التكلفة والموافقة</legend>
+      <div class="row3">
+        <div><label for="f_cost">التكلفة المتوقعة (جنيه)</label><input type="number" id="f_cost" min="0" step="5" placeholder="0"></div>
+        <div><label for="f_deposit">عربون مدفوع (جنيه)</label><input type="number" id="f_deposit" min="0" step="5" placeholder="0"></div>
+        <div><label for="f_delivery">موعد التسليم المتوقع</label><input type="date" id="f_delivery"></div>
+      </div>
+      <div class="row">
+        <div><label for="f_approve">موافقة العميل على السعر</label>
+          <select id="f_approve"><option value="yes">نعم، وافق على الإصلاح</option><option value="inspect">لا، فحص فقط</option><option value="later">بانتظار الرد</option></select></div>
+        <div><label for="f_tech">الفني المسؤول</label><input type="text" id="f_tech" placeholder="اسم الفني"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>إقرار الملفات والبيانات</legend>
+      <div class="hint">العميل بيوافق على إن الملفات على C و My Documents و Downloads وسطح المكتب قد تُحذف عند إعادة تثبيت الويندوز أو الفورمات، وإنه مسؤول عن النسخة الاحتياطية.</div>
+      <div class="row">
+        <div><label for="f_data">اختيار العميل</label>
+          <select id="f_data">
+            <option value="backup">تم أخذ نسخة احتياطية من بياناتي</option>
+            <option value="none">لا توجد بيانات مهمة</option>
+            <option value="keep">أطلب الاحتفاظ بالبيانات إن أمكن</option>
+          </select></div>
+        <div><label for="f_notes">ملاحظات داخلية (مش بتطبع)</label><input type="text" id="f_notes"></div>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="btn teal">حفظ التذكرة</button>
+      <button type="reset" class="btn ghost">تفريغ الخانات</button>
+    </div>
+  </form>
+</section>
+
+<!-- ============ TICKETS ============ -->
+<section class="view" id="view-tickets">
+  <h2>كل التذاكر</h2>
+  <div class="toolbar">
+    <div><label for="q">بحث (رقم تذكرة / اسم / موبايل / سيريال)</label><input type="text" id="q" placeholder="اكتب للبحث..."></div>
+    <div><label for="fStatus">الحالة</label><select id="fStatus"></select></div>
+    <div><label for="fScope">المدى</label><select id="fScope">
+      <option value="active">الشغال بس (غير المسلّم)</option>
+      <option value="all">الكل</option>
+      <option value="today">استلام اليوم</option>
+      <option value="week">آخر 7 أيام</option>
+      <option value="overdue">متأخرة</option>
+    </select></div>
+  </div>
+  <div id="ticketsTable"></div>
+</section>
+
+<!-- ============ CUSTOMERS ============ -->
+<section class="view" id="view-customers">
+  <h2>العملاء</h2>
+  <div class="toolbar"><div><label for="cq">بحث بالاسم أو الموبايل</label><input type="text" id="cq" placeholder="اكتب للبحث..."></div></div>
+  <div id="customersTable"></div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section class="view" id="view-settings">
+  <h2>الإعدادات والنسخ الاحتياطي</h2>
+  <fieldset>
+    <legend>بيانات المحل</legend>
+    <div class="row">
+      <div><label for="s_name">اسم المحل</label><input type="text" id="s_name"></div>
+      <div><label for="s_branch">الفرع / المدينة</label><input type="text" id="s_branch"></div>
+    </div>
+    <div class="row3">
+      <div><label for="s_phone">تليفون المحل</label><input type="tel" id="s_phone"></div>
+      <div><label for="s_prefix">بادئة رقم التذكرة</label><input type="text" id="s_prefix" placeholder="FCS"></div>
+      <div><label for="s_maxdays">أقصى مدة بقاء الجهاز (أيام)</label><input type="number" id="s_maxdays" min="1" value="30"></div>
+    </div>
+    <div class="actions"><button class="btn" id="saveSettings">حفظ الإعدادات</button></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>النسخ الاحتياطي</legend>
+    <div class="hint">البيانات محفوظة جوه المتصفح على الجهاز ده بس. اعمل نسخة احتياطية كل فترة، وقبل أي تحديث للويندوز أو تغيير جهاز.</div>
+    <div class="actions">
+      <button class="btn" id="exportJson">تنزيل نسخة احتياطية (JSON)</button>
+      <button class="btn ghost" id="exportCsv">تصدير التذاكر (CSV لإكسيل)</button>
+      <button class="btn ghost" id="importBtn">استرجاع من نسخة احتياطية</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+    </div>
+    <div class="hint" id="storageInfo"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>منطقة خطر</legend>
+    <div class="actions"><button class="btn danger" id="wipe">مسح كل البيانات</button></div>
+  </fieldset>
+</section>
+</main>
+
+<footer class="note">نظام متابعة خدمات الصيانة الإلكتروني - نسخة 1.0 - بياناتك محفوظة على جهازك، مفيش أي حاجة بتترفع على الإنترنت.</footer>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div id="printArea"></div>
+<script>
+"use strict";
+/* ============ الحالة والتخزين ============ */
+const KEY = "fattouh_maintenance_v1";
+const STATUSES = [
+  {k:"new", t:"مستلم جديد", c:"#2563eb"},
+  {k:"diagnosis", t:"تحت الفحص", c:"#7c3aed"},
+  {k:"awaiting_approval", t:"بانتظار موافقة العميل", c:"#b45309"},
+  {k:"waiting_parts", t:"بانتظار قطع غيار", c:"#0f766e"},
+  {k:"in_repair", t:"جاري الإصلاح", c:"#c2410c"},
+  {k:"ready", t:"جاهز للتسليم", c:"#15803d"},
+  {k:"delivered", t:"تم التسليم", c:"#475569"},
+  {k:"canceled", t:"ملغي", c:"#991b1b"}
+];
+const DATA_CHOICES = {backup:"تم أخذ نسخة احتياطية", none:"لا توجد بيانات مهمة", keep:"طلب الاحتفاظ بالبيانات"};
+const APPROVE = {yes:"وافق على الإصلاح", inspect:"فحص فقط", later:"بانتظار الرد"};
+
+const DEFAULT_SETTINGS = {name:"فتوح كمبيو ستور", branch:"بلبيس", phone:"", prefix:"FCS", maxDays:30};
+let db = loadDB();
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      const d = JSON.parse(raw);
+      if(d && Array.isArray(d.tickets)){
+        d.settings = Object.assign({}, DEFAULT_SETTINGS, d.settings||{});
+        d.seq = d.seq || {};
+        d.lastExport = d.lastExport || null;
+        return d;
+      }
+    }
+  }catch(e){ console.warn("read failed", e); }
+  return {version:1, settings:Object.assign({}, DEFAULT_SETTINGS), tickets:[], seq:{}, lastExport:null};
+}
+function saveDB(){
+  try{ localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch(e){ alert("مش قادر أحفظ البيانات على المتصفح. جرّب تصدّر نسخة احتياطية."); }
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function pad(n,w){ n = String(n); while(n.length < w) n = "0"+n; return n; }
+function nextNumber(){
+  const y = new Date().getFullYear();
+  const y2 = String(y).slice(2);
+  db.seq[y] = (db.seq[y]||0) + 1;
+  return (db.settings.prefix||"FCS") + "-" + y2 + "-" + pad(db.seq[y],4);
+}
+function todayISO(){ const d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2); }
+function nowISO(){ const d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1,2)+"-"+pad(d.getDate(),2)+"T"+pad(d.getHours(),2)+":"+pad(d.getMinutes(),2); }
+function fmtDT(iso){ if(!iso) return "-"; const p = iso.split("T"); const d = p[0].split("-"); return d[2]+"/"+d[1]+"/"+d[0] + (p[1] ? " - "+p[1] : ""); }
+function fmtD(iso){ if(!iso) return "-"; const d = iso.split("T")[0].split("-"); return d[2]+"/"+d[1]+"/"+d[0]; }
+function daysSince(iso){ if(!iso) return 0; const a = new Date(iso.split("T")[0]); const b = new Date(todayISO()); return Math.round((b-a)/86400000); }
+function statusMeta(k){ return STATUSES.find(s=>s.k===k) || STATUSES[0]; }
+function badge(k){ const s = statusMeta(k); return '<span class="badge" style="background:'+s.c+'">'+s.t+'</span>'; }
+function isOverdue(t){
+  if(t.status==="delivered" || t.status==="canceled") return false;
+  if(t.expectedDelivery && t.expectedDelivery < todayISO()) return true;
+  return daysSince(t.receivedAt) > (db.settings.maxDays||30);
+}
+function overdueReason(t){
+  if(t.expectedDelivery && t.expectedDelivery < todayISO()) return "فات موعد التسليم المتوقع";
+  if(daysSince(t.receivedAt) > (db.settings.maxDays||30)) return "الجهاز قعد أكتر من "+(db.settings.maxDays||30)+" يوم";
+  return "";
+}
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function byId(id){ return document.getElementById(id); }
+function el(html){ const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstElementChild; }
+
+/* ============ التنقل ============ */
+document.querySelectorAll("nav.tabs button").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    document.querySelectorAll("nav.tabs button").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll("section.view").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    byId("view-"+b.dataset.view).classList.add("active");
+    if(b.dataset.view==="dash") renderDash();
+    if(b.dataset.view==="tickets") renderTickets();
+    if(b.dataset.view==="customers") renderCustomers();
+    if(b.dataset.view==="settings") fillSettings();
+    window.scrollTo({top:0});
+  });
+});
+
+/* ============ لوحة المتابعة ============ */
+function renderDash(){
+  const T = db.tickets;
+  const active = T.filter(t=>t.status!=="delivered" && t.status!=="canceled");
+  const today = T.filter(t=>t.receivedAt && t.receivedAt.split("T")[0]===todayISO());
+  const ready = active.filter(t=>t.status==="ready");
+  const over = active.filter(isOverdue);
+  const waiting = active.filter(t=>t.status==="awaiting_approval");
+  const money = active.reduce((s,t)=> s + (Number(t.cost)||0) - (Number(t.deposit)||0), 0);
+
+  byId("statCards").innerHTML = [
+    stat(active.length, "جهاز شغال عندنا", ""),
+    stat(today.length, "استلام اليوم", "ok"),
+    stat(ready.length, "جاهز للتسليم", ready.length? "ok":""),
+    stat(waiting.length, "بانتظار موافقة العميل", waiting.length? "warn":""),
+    stat(over.length, "متأخرة / محتاجة متابعة", over.length? "danger":""),
+    stat(money.toLocaleString("en-US")+" ج", "متبقي على العملاء", "")
+  ].join("");
+
+  byId("readyList").innerHTML = ready.length ? miniTable(ready) :
+    '<div class="empty">مفيش أجهزة جاهزة للتسليم حاليًا.</div>';
+  const alerts = over.concat(waiting.filter(t=>over.indexOf(t)<0));
+  byId("alertList").innerHTML = alerts.length ? miniTable(alerts, true) :
+    '<div class="empty">مفيش متابعات مطلوبة. تمام كده.</div>';
+
+  const le = db.lastExport ? "آخر نسخة احتياطية: " + fmtDT(db.lastExport) : "مافيش نسخة احتياطية متسجلة لحد الآن.";
+  byId("backupHint").textContent = le + " - اعمل نسخة من صفحة الإعدادات عشان بياناتك تبقى في أمان.";
+  byId("todayLine").textContent = "النهار: " + fmtD(todayISO()) + " - عدد التذاكر: " + T.length;
+  byId("storeLine").textContent = db.settings.name + " - " + db.settings.branch;
+}
+function stat(n, label, cls){ return '<div class="stat '+cls+'"><b>'+n+'</b><span>'+label+'</span></div>'; }
+function miniTable(list, showReason){
+  let h = '<table><thead><tr><th>التذكرة</th><th>العميل</th><th>الجهاز</th><th>الحالة</th>'+(showReason?'<th>السبب</th>':'<th>من</th>')+'</tr></thead><tbody>';
+  list.slice(0,12).forEach(t=>{
+    h += '<tr><td><button class="linkbtn" data-open="'+t.id+'">'+esc(t.number)+'</button></td>'+
+         '<td>'+esc(t.customer.name)+'<br><small>'+esc(t.customer.phone)+'</small></td>'+
+         '<td>'+esc(t.device.brand||t.device.type||"-")+'</td>'+
+         '<td>'+badge(t.status)+'</td>'+
+         '<td>'+(showReason ? '<small>'+esc(overdueReason(t))+'</small>' : daysSince(t.receivedAt)+' يوم')+'</td></tr>';
+  });
+  return h + '</tbody></table>';
+}
+
+/* ============ جدول التذاكر ============ */
+function fillStatusFilter(){
+  const sel = byId("fStatus");
+  sel.innerHTML = '<option value="">كل الحالات</option>' + STATUSES.map(s=>'<option value="'+s.k+'">'+s.t+'</option>').join("");
+}
+function filteredTickets(){
+  const q = (byId("q").value||"").trim().toLowerCase();
+  const st = byId("fStatus").value;
+  const scope = byId("fScope").value;
+  return db.tickets.filter(t=>{
+    if(st && t.status!==st) return false;
+    if(scope==="active" && (t.status==="delivered"||t.status==="canceled")) return false;
+    if(scope==="today" && (t.receivedAt||"").split("T")[0]!==todayISO()) return false;
+    if(scope==="week" && daysSince(t.receivedAt)>7) return false;
+    if(scope==="overdue" && !isOverdue(t)) return false;
+    if(q){
+      const hay = [t.number,t.customer.name,t.customer.phone,t.customer.altPhone,t.device.serial,t.device.brand,t.device.issue,t.device.issueMore].join(" ").toLowerCase();
+      if(hay.indexOf(q)<0) return false;
+    }
+    return true;
+  }).sort((a,b)=> (b.receivedAt||"").localeCompare(a.receivedAt||""));
+}
+function renderTickets(){
+  const list = filteredTickets();
+  if(!list.length){ byId("ticketsTable").innerHTML = '<div class="empty">مفيش تذاكر مطابقة. جرّب تغيّر البحث أو المدى.</div>'; return; }
+  let h = '<table><thead><tr><th>التذكرة</th><th>الاستلام</th><th>العميل</th><th>الجهاز</th><th>العطل</th><th>الحالة</th><th>التسليم المتوقع</th><th>المبلغ</th><th></th></tr></thead><tbody>';
+  list.forEach(t=>{
+    const rest = (Number(t.cost)||0) - (Number(t.deposit)||0);
+    h += '<tr class="'+(isOverdue(t)?"overdue":"")+'">'+
+      '<td><button class="linkbtn" data-open="'+t.id+'">'+esc(t.number)+'</button><br><small>'+daysSince(t.receivedAt)+' يوم</small></td>'+
+      '<td>'+fmtD(t.receivedAt)+'</td>'+
+      '<td>'+esc(t.customer.name)+'<br><small>'+esc(t.customer.phone)+'</small></td>'+
+      '<td>'+esc(t.device.type)+' - '+esc(t.device.brand||"-")+'<br><small dir="ltr">'+esc(t.device.serial||"")+'</small></td>'+
+      '<td><small>'+esc(t.device.issue||"-")+'</small></td>'+
+      '<td>'+badge(t.status)+'</td>'+
+      '<td>'+fmtD(t.expectedDelivery)+'</td>'+
+      '<td>'+(Number(t.cost)||0 ? rest.toLocaleString("en-US")+" ج" : "-")+'</td>'+
+      '<td><button class="btn small ghost" data-open="'+t.id+'">فتح</button></td></tr>';
+  });
+  byId("ticketsTable").innerHTML = h + '</tbody></table><div class="hint">عدد النتائج: '+list.length+'</div>';
+}
+
+/* ============ العملاء ============ */
+function renderCustomers(){
+  const q = (byId("cq").value||"").trim().toLowerCase();
+  const map = {};
+  db.tickets.forEach(t=>{
+    const key = (t.customer.phone||t.customer.name||"?").replace(/\s/g,"");
+    if(!map[key]) map[key] = {name:t.customer.name, phone:t.customer.phone, alt:t.customer.altPhone, addr:t.customer.address, count:0, last:"", open:0};
+    const c = map[key];
+    c.count++;
+    if((t.receivedAt||"") > c.last) c.last = t.receivedAt;
+    if(t.status!=="delivered" && t.status!=="canceled") c.open++;
+  });
+  let list = Object.keys(map).map(k=>map[k]);
+  if(q) list = list.filter(c=>((c.name||"")+" "+(c.phone||"")+" "+(c.alt||"")).toLowerCase().indexOf(q)>=0);
+  list.sort((a,b)=> (b.last||"").localeCompare(a.last||""));
+  if(!list.length){ byId("customersTable").innerHTML = '<div class="empty">مفيش عملاء مسجلين لحد الآن.</div>'; return; }
+  let h = '<table><thead><tr><th>العميل</th><th>الموبايل</th><th>العنوان / ملاحظات</th><th>عدد الزيارات</th><th>أجهزة مفتوحة</th><th>آخر زيارة</th></tr></thead><tbody>';
+  list.forEach(c=>{
+    h += '<tr><td>'+esc(c.name)+'</td><td dir="ltr" style="text-align:right">'+esc(c.phone||"-")+(c.alt?'<br><small>'+esc(c.alt)+'</small>':'')+'</td>'+
+         '<td><small>'+esc(c.addr||"-")+'</small></td><td>'+c.count+'</td><td>'+c.open+'</td><td>'+fmtD(c.last)+'</td></tr>';
+  });
+  byId("customersTable").innerHTML = h + '</tbody></table><div class="hint">عدد العملاء: '+list.length+'</div>';
+}
+</script>
+<script>
+"use strict";
+/* ============ تذكرة جديدة ============ */
+byId("f_issue").addEventListener("input", function(){
+  byId("issueMoreWrap").style.display = this.value.trim() ? "block" : "none";
+});
+
+byId("ticketForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  const name = byId("f_name").value.trim();
+  const phone = byId("f_phone").value.trim();
+  if(!name || !phone){ alert("اسم العميل ورقم الموبايل مطلوبين."); return; }
+  const acc = Array.prototype.slice.call(document.querySelectorAll("#accBox input:checked")).map(i=>i.value);
+  const other = byId("f_accOther").value.trim();
+  if(other) acc.push(other);
+  const t = {
+    id: uid(),
+    number: nextNumber(),
+    receivedAt: nowISO(),
+    status: "new",
+    customer: {name:name, phone:phone, altPhone:byId("f_alt").value.trim(), address:byId("f_addr").value.trim()},
+    device: {
+      type: byId("f_devtype").value, brand: byId("f_brand").value.trim(), serial: byId("f_serial").value.trim(),
+      condition: byId("f_cond").value, issue: byId("f_issue").value.trim(), issueMore: byId("f_issueMore").value.trim()
+    },
+    accessories: acc,
+    cost: Number(byId("f_cost").value)||0,
+    deposit: Number(byId("f_deposit").value)||0,
+    expectedDelivery: byId("f_delivery").value||"",
+    approve: byId("f_approve").value,
+    dataChoice: byId("f_data").value,
+    tech: byId("f_tech").value.trim(),
+    notes: byId("f_notes").value.trim() ? [{ts:nowISO(), text:byId("f_notes").value.trim()}] : [],
+    history: [{ts:nowISO(), status:"new", note:"تم استلام الجهاز"}],
+    deliveredAt: ""
+  };
+  db.tickets.push(t);
+  saveDB();
+  this.reset();
+  byId("issueMoreWrap").style.display = "none";
+  renderDash();
+  openTicket(t.id, true);
+});
+
+/* ============ نافذة التذكرة ============ */
+function openTicket(id, justCreated){
+  const t = db.tickets.find(x=>x.id===id);
+  if(!t) return;
+  const rest = (Number(t.cost)||0) - (Number(t.deposit)||0);
+  const opt = STATUSES.map(s=>'<option value="'+s.k+'"'+(s.k===t.status?' selected':'')+'>'+s.t+'</option>').join("");
+  const accTxt = t.accessories && t.accessories.length ? t.accessories.join(" - ") : "لا شيء";
+  const hist = (t.history||[]).slice().reverse().map(h=>'<li><b>'+statusMeta(h.status).t+'</b> <small>'+fmtDT(h.ts)+'</small>'+(h.note?'<div>'+esc(h.note)+'</div>':'')+'</li>').join("");
+  const notes = (t.notes||[]).slice().reverse().map(n=>'<li><small>'+fmtDT(n.ts)+'</small><div>'+esc(n.text)+'</div></li>').join("");
+
+  byId("modalBox").innerHTML =
+    '<button class="x" id="mClose">✕</button>'+
+    '<h2 style="margin-bottom:2px">'+esc(t.number)+(justCreated?' <span class="badge" style="background:#15803d">تم الحفظ</span>':'')+'</h2>'+
+    '<div style="margin:4px 0 10px">'+badge(t.status)+(isOverdue(t)?' <span class="badge" style="background:#b45309">متأخرة</span>':'')+'</div>'+
+    '<div class="kv">'+
+      '<div>العميل</div><div>'+esc(t.customer.name)+'</div>'+
+      '<div>الموبايل</div><div dir="ltr" style="text-align:right">'+esc(t.customer.phone)+(t.customer.altPhone?' / '+esc(t.customer.altPhone):'')+'</div>'+
+      '<div>العنوان / ملاحظات</div><div>'+esc(t.customer.address||"-")+'</div>'+
+      '<div>الجهاز</div><div>'+esc(t.device.type)+' - '+esc(t.device.brand||"-")+'</div>'+
+      '<div>السيريال</div><div dir="ltr" style="text-align:right">'+esc(t.device.serial||"-")+'</div>'+
+      '<div>حالة الجهاز</div><div>'+esc(t.device.condition||"-")+'</div>'+
+      '<div>العطل</div><div>'+esc(t.device.issue||"-")+(t.device.issueMore?'<br><small>'+esc(t.device.issueMore)+'</small>':'')+'</div>'+
+      '<div>الملحقات</div><div>'+esc(accTxt)+'</div>'+
+      '<div>الاستلام</div><div>'+fmtDT(t.receivedAt)+' ('+daysSince(t.receivedAt)+' يوم)</div>'+
+      '<div>موعد التسليم</div><div>'+fmtD(t.expectedDelivery)+'</div>'+
+      '<div>التكلفة / العربون</div><div>'+(Number(t.cost)||0).toLocaleString("en-US")+' ج / '+(Number(t.deposit)||0).toLocaleString("en-US")+' ج - المتبقي: '+rest.toLocaleString("en-US")+' ج</div>'+
+      '<div>الموافقة</div><div>'+esc(APPROVE[t.approve]||"-")+'</div>'+
+      '<div>البيانات</div><div>'+esc(DATA_CHOICES[t.dataChoice]||"-")+'</div>'+
+      '<div>الفني</div><div>'+esc(t.tech||"-")+'</div>'+
+    '</div>'+
+    '<fieldset><legend>تحديث سريع</legend>'+
+      '<div class="row3">'+
+        '<div><label for="m_status">الحالة</label><select id="m_status">'+opt+'</select></div>'+
+        '<div><label for="m_cost">التكلفة النهائية (جنيه)</label><input type="number" id="m_cost" min="0" value="'+(Number(t.cost)||0)+'"></div>'+
+        '<div><label for="m_deposit">العربون (جنيه)</label><input type="number" id="m_deposit" min="0" value="'+(Number(t.deposit)||0)+'"></div>'+
+      '</div>'+
+      '<div class="row">'+
+        '<div><label for="m_delivery">موعد التسليم المتوقع</label><input type="date" id="m_delivery" value="'+(t.expectedDelivery||"")+'"></div>'+
+        '<div><label for="m_tech">الفني المسؤول</label><input type="text" id="m_tech" value="'+esc(t.tech||"")+'"></div>'+
+      '</div>'+
+      '<label for="m_note">إضافة ملاحظة على التذكرة</label><textarea id="m_note" placeholder="مثال: اتغيّر الشاحن، العميل وافق على 350 جنيه..."></textarea>'+
+      '<div class="actions"><button class="btn teal" id="mSave">حفظ التحديث</button></div>'+
+    '</fieldset>'+
+    '<fieldset><legend>سجل الحالة</legend><ul class="timeline">'+(hist||'<li>لا يوجد</li>')+'</ul>'+
+      (notes?'<h3>ملاحظات</h3><ul class="timeline">'+notes+'</ul>':'')+'</fieldset>'+
+    '<div class="actions">'+
+      '<button class="btn" id="mPrintSheet">طباعة ورقة الاستلام (A5)</button>'+
+      '<button class="btn ghost" id="mPrintLabel">طباعة ملصق الجهاز</button>'+
+      '<button class="btn ghost" id="mWa">نسخ رسالة واتساب للعميل</button>'+
+      '<button class="btn danger small" id="mDelete" style="margin-right:auto">حذف التذكرة</button>'+
+    '</div>';
+
+  byId("modal").classList.add("open");
+  byId("mClose").onclick = closeModal;
+  byId("mSave").onclick = function(){ saveTicketUpdate(t.id); };
+  byId("mPrintSheet").onclick = function(){ printSheet(t.id); };
+  byId("mPrintLabel").onclick = function(){ printLabel(t.id); };
+  byId("mWa").onclick = function(){ copyWa(t.id); };
+  byId("mDelete").onclick = function(){
+    if(confirm("متأكد إنك عايز تحذف التذكرة "+t.number+"؟ الخطوة دي مش بترجع.")){
+      db.tickets = db.tickets.filter(x=>x.id!==t.id);
+      saveDB(); closeModal(); renderAll();
+    }
+  };
+}
+function closeModal(){ byId("modal").classList.remove("open"); byId("modalBox").innerHTML = ""; }
+byId("modal").addEventListener("click", function(e){ if(e.target===this) closeModal(); });
+
+function saveTicketUpdate(id){
+  const t = db.tickets.find(x=>x.id===id);
+  if(!t) return;
+  const newStatus = byId("m_status").value;
+  const note = byId("m_note").value.trim();
+  t.cost = Number(byId("m_cost").value)||0;
+  t.deposit = Number(byId("m_deposit").value)||0;
+  t.expectedDelivery = byId("m_delivery").value||"";
+  t.tech = byId("m_tech").value.trim();
+  if(newStatus !== t.status){
+    t.status = newStatus;
+    t.history = t.history||[];
+    t.history.push({ts:nowISO(), status:newStatus, note:note||""});
+    if(newStatus==="delivered") t.deliveredAt = nowISO();
+  } else if(note){
+    t.notes = t.notes||[];
+    t.notes.push({ts:nowISO(), text:note});
+  }
+  saveDB(); renderAll(); openTicket(id);
+}
+function copyWa(id){
+  const t = db.tickets.find(x=>x.id===id);
+  const s = db.settings;
+  const rest = (Number(t.cost)||0) - (Number(t.deposit)||0);
+  let msg = "أهلاً " + t.customer.name + "، معاك " + s.name + " (" + s.branch + ").\n";
+  msg += "جهازك تحت رقم تذكرة: " + t.number + "\n";
+  msg += "الحالة الحالية: " + statusMeta(t.status).t + "\n";
+  if(t.cost) msg += "التكلفة المتوقعة: " + t.cost + " جنيه" + (rest>0 ? " (المتبقي " + rest + " جنيه)" : "") + "\n";
+  if(t.expectedDelivery) msg += "موعد التسليم المتوقع: " + fmtD(t.expectedDelivery) + "\n";
+  msg += "بنحيطك إن الجهاز لازم يتستلم في الموعد المتفق عليه وبحد أقصى " + (s.maxDays||30) + " يوم من تاريخ الاستلام.";
+  if(s.phone) msg += "\nللاستفسار: " + s.phone;
+  const done = ()=> alert("تم نسخ الرسالة. الصقها في واتساب العميل.");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(msg).then(done).catch(()=>{ prompt("انسخ الرسالة:", msg); });
+  } else { prompt("انسخ الرسالة:", msg); }
+}
+
+/* ============ الطباعة ============ */
+function printSheet(id){
+  const t = db.tickets.find(x=>x.id===id);
+  const s = db.settings;
+  const acc = ["شاحن","بطارية","شنطة","ماوس","هارد / فلاشة","كابلات","كيبورد"];
+  const accLine = acc.map(a=> ((t.accessories||[]).indexOf(a)>=0 ? "■ " : "□ ") + a).join("&nbsp;&nbsp; ");
+  const extra = (t.accessories||[]).filter(a=>acc.indexOf(a)<0);
+  const d = new Date(t.receivedAt);
+  const tm = pad(d.getHours(),2)+":"+pad(d.getMinutes(),2);
+  byId("printArea").innerHTML =
+  '<div class="sheet">'+
+    '<div class="hd"><div class="st">'+esc(s.name)+'</div><div class="br">'+esc(s.branch)+(s.phone?' - ت: '+esc(s.phone):'')+'</div>'+
+    '<div class="ti">ورقة استلام جهاز للصيانة</div></div>'+
+    '<div class="meta"><span><b>رقم التذكرة:</b> '+esc(t.number)+'</span><span><b>التاريخ:</b> '+fmtD(t.receivedAt)+'</span><span><b>وقت الاستلام:</b> '+tm+'</span></div>'+
+    '<h4>بيانات العميل</h4>'+
+    '<table><tr><td class="l">اسم العميل</td><td>'+esc(t.customer.name)+'</td><td class="l">رقم الموبايل</td><td dir="ltr">'+esc(t.customer.phone)+'</td></tr>'+
+    '<tr><td class="l">رقم موبايل آخر</td><td>'+esc(t.customer.altPhone||"")+'</td><td class="l">العنوان / ملاحظات</td><td>'+esc(t.customer.address||"")+'</td></tr></table>'+
+    '<h4>بيانات الجهاز</h4>'+
+    '<table><tr><td class="l">نوع الجهاز</td><td>'+esc(t.device.type)+'</td><td class="l">الماركة / الموديل</td><td>'+esc(t.device.brand||"")+'</td></tr>'+
+    '<tr><td class="l">السيريال</td><td dir="ltr">'+esc(t.device.serial||"")+'</td><td class="l">حالة الجهاز الخارجية</td><td>'+esc(t.device.condition||"")+'</td></tr>'+
+    '<tr><td class="l">العطل المذكور من العميل</td><td colspan="3">'+esc(t.device.issue||"")+(t.device.issueMore?' - '+esc(t.device.issueMore):'')+'</td></tr></table>'+
+    '<h4>الملحقات المستلمة</h4><div class="box">'+accLine+(extra.length?' &nbsp; ■ '+extra.map(esc).join(" - "):'')+'</div>'+
+    '<h4>التكلفة والموافقة</h4>'+
+    '<table><tr><td class="l">التكلفة المتوقعة (جنيه)</td><td>'+(t.cost?Number(t.cost).toLocaleString("en-US"):"")+'</td><td class="l">موعد التسليم المتوقع</td><td>'+fmtD(t.expectedDelivery)+'</td></tr>'+
+    '<tr><td class="l">موافقة العميل على السعر</td><td>'+(t.approve==="yes"?"■ نعم":(t.approve==="inspect"?"■ فحص فقط":"□ بانتظار الرد"))+'</td><td class="l">عربون مدفوع (جنيه)</td><td>'+(t.deposit?Number(t.deposit).toLocaleString("en-US"):"")+'</td></tr></table>'+
+    '<h4>إقرار بخصوص الملفات والبيانات</h4>'+
+    '<div class="box">أقرّ أنا العميل بأن الملفات والبيانات الموجودة على الجهاز (على درايف C وMy Documents وDownloads وسطح المكتب وغيرها) قد تُحذف عند إعادة تثبيت الويندوز أو عمل فورمات، وأنه تم تنبيهي قبل بدء الصيانة، وأنني مسؤول عن أخذ نسخة احتياطية من بياناتي المهمة.<br>'+
+    (t.dataChoice==="backup"?"■":'□')+' تم أخذ نسخة احتياطية من بياناتي. &nbsp; '+(t.dataChoice==="none"?"■":'□')+' لا توجد بيانات مهمة. &nbsp; '+(t.dataChoice==="keep"?"■":'□')+' أطلب الاحتفاظ بالبيانات إن أمكن.</div>'+
+    '<div class="warn"><b>تنبيه مهم: موعد استلام الجهاز</b><br>على العميل استلام الجهاز في الموعد المتفق عليه أو بعد التواصل معه، وبحد أقصى '+(s.maxDays||30)+' يوم من تاريخ الاستلام. بعد هذه المدة قد لا يكون الجهاز متاحًا، ولا يتحمل المحل أي مسؤولية عن الجهاز بعد انتهاء المدة.</div>'+
+    '<div class="sign"><div>توقيع العميل:<div class="sigline"></div></div><div>توقيع المستلم ('+esc(s.name)+'):<div class="sigline"></div></div></div>'+
+    '<div class="foot">طُبعت من نظام متابعة خدمات الصيانة الإلكتروني - '+fmtDT(nowISO())+'</div>'+
+  '</div>';
+  window.print();
+}
+function printLabel(id){
+  const t = db.tickets.find(x=>x.id===id);
+  const s = db.settings;
+  byId("printArea").innerHTML =
+    '<div class="label"><div class="n">'+esc(t.number)+'</div>'+
+    '<div class="r"><b>'+esc(t.customer.name)+'</b> - <span dir="ltr">'+esc(t.customer.phone)+'</span></div>'+
+    '<div class="r">'+esc(t.device.type)+' '+esc(t.device.brand||"")+'</div>'+
+    '<div class="r">استلام: '+fmtD(t.receivedAt)+'</div>'+
+    '<div class="r">'+esc(s.name)+'</div></div>';
+  window.print();
+}
+
+/* ============ الإعدادات والنسخ ============ */
+function fillSettings(){
+  byId("s_name").value = db.settings.name;
+  byId("s_branch").value = db.settings.branch;
+  byId("s_phone").value = db.settings.phone||"";
+  byId("s_prefix").value = db.settings.prefix||"FCS";
+  byId("s_maxdays").value = db.settings.maxDays||30;
+  const size = new Blob([JSON.stringify(db)]).size;
+  byId("storageInfo").textContent = "عدد التذاكر: "+db.tickets.length+" - حجم البيانات: "+Math.round(size/1024)+" كيلوبايت"+(db.lastExport?" - آخر تصدير: "+fmtDT(db.lastExport):"");
+}
+byId("saveSettings").onclick = function(){
+  db.settings.name = byId("s_name").value.trim() || "فتوح كمبيو ستور";
+  db.settings.branch = byId("s_branch").value.trim() || "بلبيس";
+  db.settings.phone = byId("s_phone").value.trim();
+  db.settings.prefix = (byId("s_prefix").value.trim() || "FCS").toUpperCase();
+  db.settings.maxDays = Number(byId("s_maxdays").value)||30;
+  saveDB(); renderAll(); fillSettings();
+  alert("تم حفظ الإعدادات.");
+};
+function download(name, content, type){
+  const blob = new Blob([content], {type:type});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+}
+byId("exportJson").onclick = function(){
+  db.lastExport = nowISO(); saveDB();
+  download("maintenance-backup-"+todayISO()+".json", JSON.stringify(db,null,2), "application/json");
+  fillSettings();
+};
+byId("exportCsv").onclick = function(){
+  const head = ["رقم التذكرة","تاريخ الاستلام","العميل","الموبايل","الجهاز","الماركة","السيريال","العطل","الحالة","التكلفة","العربون","موعد التسليم","الفني"];
+  const rows = db.tickets.map(t=>[t.number,fmtD(t.receivedAt),t.customer.name,t.customer.phone,t.device.type,t.device.brand,t.device.serial,(t.device.issue||"").replace(/[\r\n]+/g," "),statusMeta(t.status).t,t.cost,t.deposit,t.expectedDelivery,t.tech]);
+  const csv = "\uFEFF" + [head].concat(rows).map(r=>r.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  download("tickets-"+todayISO()+".csv", csv, "text/csv;charset=utf-8");
+};
+byId("importBtn").onclick = function(){ byId("importFile").click(); };
+byId("importFile").addEventListener("change", function(){
+  const f = this.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = function(){
+    try{
+      const d = JSON.parse(r.result);
+      if(!d || !Array.isArray(d.tickets)) throw new Error("ملف غير صالح");
+      const ok = confirm("هيتم استبدال البيانات الحالية ("+db.tickets.length+" تذكرة) بالنسخة الاحتياطية ("+d.tickets.length+" تذكرة). نكمل؟");
+      if(!ok) return;
+      db = {version:1, settings:Object.assign({},DEFAULT_SETTINGS,d.settings||{}), tickets:d.tickets, seq:d.seq||{}, lastExport:db.lastExport};
+      saveDB(); renderAll(); fillSettings(); alert("تم استرجاع النسخة الاحتياطية.");
+    }catch(e){ alert("مش قادر أقرأ الملف: "+(e.message||e)); }
+  };
+  r.readAsText(f);
+  this.value = "";
+});
+byId("wipe").onclick = function(){
+  if(!confirm("هيتم مسح كل التذاكر والإعدادات من المتصفح. متأكد؟")) return;
+  if(!confirm("آخر تأكيد: مفيش رجوع بعد المسح إلا لو عندك نسخة احتياطية. نمسح؟")) return;
+  db = {version:1, settings:Object.assign({},DEFAULT_SETTINGS), tickets:[], seq:{}, lastExport:null};
+  saveDB(); renderAll(); fillSettings(); alert("تم المسح.");
+};
+
+/* ============ تشغيل ============ */
+function renderAll(){
+  renderDash();
+  renderTickets();
+  renderCustomers();
+}
+document.addEventListener("click", function(e){
+  const b = e.target.closest("[data-open]");
+  if(b) openTicket(b.getAttribute("data-open"));
+});
+byId("q").addEventListener("input", renderTickets);
+byId("fStatus").addEventListener("change", renderTickets);
+byId("fScope").addEventListener("change", renderTickets);
+byId("cq").addEventListener("input", renderCustomers);
+document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeModal(); });
+
+fillStatusFilter();
+renderAll();
+byId("storeLine").textContent = db.settings.name + " - " + db.settings.branch;
+byId("todayLine").textContent = "النهار: " + fmtD(todayISO()) + " - عدد التذاكر: " + db.tickets.length;
+</script>
+</body>
+</html>
