@@ -255,6 +255,17 @@ body.role-staff nav.tabs button[data-view="dash"],body.role-staff nav.tabs butto
 <!-- ============ SETTINGS ============ -->
 <section class="view" id="view-settings">
   <h2>الإعدادات والنسخ الاحتياطي</h2>
+  <fieldset id="staffBox">
+    <legend>حسابات موظفي الدعم</legend>
+    <div class="hint">الموظف بيدخل بيوزر وباسورد، ويقدر يفتح تذاكر ويعدّل عليها، من غير لوحة المتابعة أو الإعدادات أو الحذف. الباسورد 8 حروف/أرقام على الأقل، وإنت اللي بتكتبه وبتسلمه للموظف.</div>
+    <div class="row">
+      <div><label for="st_user">اسم المستخدم (حروف إنجليزي صغيرة وأرقام)</label><input type="text" id="st_user" dir="ltr" autocapitalize="none" autocomplete="off"></div>
+      <div><label for="st_pass">الباسورد</label><input type="password" id="st_pass" dir="ltr" autocomplete="new-password"></div>
+    </div>
+    <div class="actions"><button class="btn teal" id="st_add" type="button">إضافة موظف</button></div>
+    <div id="st_msg" class="hint"></div>
+    <div id="st_list"></div>
+  </fieldset>
   <fieldset>
     <legend>بيانات المحل</legend>
     <div class="row">
@@ -288,7 +299,7 @@ body.role-staff nav.tabs button[data-view="dash"],body.role-staff nav.tabs butto
 </section>
 </main>
 
-<footer class="note">نظام متابعة خدمات الصيانة الإلكتروني - نسخة 1.2 - بياناتك متزامنة بين أجهزتك عن طريق قاعدة بيانات سحابية محمية برقم سري.</footer>
+<footer class="note">نظام متابعة خدمات الصيانة الإلكتروني - نسخة 1.2 - بياناتك متزامنة بين أجهزتك عن طريق قاعدة بيانات سحابية محمية بحسابات الموظفين.</footer>
 
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
 <div id="printArea"></div>
@@ -535,11 +546,58 @@ async function bootCloud(){
       document.body.classList.toggle("role-staff", ROLE==="staff");
       gate.style.display = "none";
       addLogout(user);
+      loadStaff();
       if(ROLE==="staff"){ const nb = document.querySelector('nav.tabs button[data-view="new"]'); if(nb) nb.click(); }
       initCloud(SHOP_ID);
     }catch(e){ console.warn("auth/membership", e); err.textContent = "حصل خطأ في الاتصال. جرّب تاني."; err.style.display = "block"; await auth.signOut(); }
   });
 }
+
+function stMsg(t, bad){ const m = byId("st_msg"); if(m){ m.textContent = t; m.style.color = bad ? "#b91c1c" : "#15803d"; } }
+async function loadStaff(){
+  if(ROLE !== "admin") return;
+  const box = byId("st_list"); if(!box) return;
+  try{
+    const snap = await firebase.firestore().collection("shops").doc(SHOP_ID).collection("members").get();
+    const rows = [];
+    snap.forEach(function(d){ const m = d.data(); if(m.role === "staff") rows.push({uid:d.id, name:m.username||d.id}); });
+    box.innerHTML = rows.length ? rows.map(function(r){
+      return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #e2e8f0"><b dir="ltr">'+esc(r.name)+'</b><button class="btn danger small" style="margin-right:auto" data-rmstaff="'+esc(r.uid)+'" data-nm="'+esc(r.name)+'">إلغاء الصلاحية</button></div>';
+    }).join("") : '<div class="hint">لسه مفيش موظفين مضافين.</div>';
+  }catch(e){ console.warn("loadStaff", e); box.textContent = "مقدرتش أحمّل القائمة."; }
+}
+async function addStaff(){
+  if(ROLE !== "admin") return;
+  const u = byId("st_user").value.trim().toLowerCase(), p = byId("st_pass").value;
+  if(!/^[a-z0-9._-]{3,30}$/.test(u)){ stMsg("اليوزر لازم 3 حروف أو أكتر، إنجليزي صغير وأرقام بس.", true); return; }
+  if(p.length < 8){ stMsg("الباسورد لازم 8 على الأقل.", true); return; }
+  const btn = byId("st_add"); btn.disabled = true; stMsg("جاري الإضافة...", false);
+  try{
+    const sec = firebase.apps.find(function(a){ return a.name === "sec"; }) || firebase.initializeApp(FIREBASE_CONFIG, "sec");
+    const cred = await sec.auth().createUserWithEmailAndPassword(u + USER_DOMAIN, p);
+    const uid = cred.user.uid;
+    await sec.auth().signOut();
+    await firebase.firestore().collection("shops").doc(SHOP_ID).collection("members").doc(uid)
+      .set({role:"staff", username:u, createdBy:firebase.auth().currentUser.uid});
+    byId("st_user").value = ""; byId("st_pass").value = "";
+    stMsg("تمت إضافة " + u + ". سلّمله اليوزر والباسورد.", false);
+    loadStaff();
+  }catch(e){
+    const c = (e && e.code) || "";
+    stMsg(c === "auth/email-already-in-use" ? "اليوزر ده موجود قبل كده. اختار اسم تاني." : c === "auth/weak-password" ? "الباسورد ضعيف." : "حصل خطأ، جرّب تاني.", true);
+    console.warn("addStaff", e);
+  }
+  btn.disabled = false;
+}
+document.addEventListener("click", async function(e){
+  if(e.target && e.target.id === "st_add"){ addStaff(); return; }
+  const rm = e.target && e.target.closest && e.target.closest("[data-rmstaff]");
+  if(rm && ROLE === "admin"){
+    if(!confirm("تلغي صلاحية " + rm.getAttribute("data-nm") + "؟ مش هيقدر يدخل النظام.")) return;
+    try{ await firebase.firestore().collection("shops").doc(SHOP_ID).collection("members").doc(rm.getAttribute("data-rmstaff")).delete(); loadStaff(); }
+    catch(err){ stMsg("حصل خطأ، جرّب تاني.", true); }
+  }
+});
 function addLogout(user){
   if(byId("logoutBtn")) return;
   const b = document.createElement("button");
