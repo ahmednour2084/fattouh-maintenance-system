@@ -103,6 +103,9 @@ footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-
 .label{width:70mm;border:2px solid #1f3a5f;border-radius:3mm;padding:3mm;font-family:Tahoma,Arial,sans-serif}
 .label .n{font-size:15pt;font-weight:700;color:#1f3a5f;direction:ltr;text-align:left}
 .label .r{font-size:9pt;margin-top:1mm}
+body.role-staff nav.tabs button[data-view="dash"],body.role-staff nav.tabs button[data-view="settings"],body.role-staff #mDelete,body.role-staff #uploadBanner{display:none!important}
+
+#logoutBtn{margin-right:8px}
 </style>
 </head>
 <body>
@@ -289,21 +292,22 @@ footer.note{max-width:1180px;margin:0 auto;padding:14px;color:var(--muted);font-
 
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
 <div id="printArea"></div>
-<div id="pinGate" style="display:none;position:fixed;inset:0;background:rgba(15,30,50,.55);z-index:999;align-items:center;justify-content:center">
-  <div style="background:#fff;border-radius:14px;padding:22px 20px;max-width:330px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+<div id="pinGate" style="display:none;position:fixed;inset:0;background:rgba(15,30,50,.75);z-index:999;align-items:center;justify-content:center">
+  <form id="loginForm" style="background:#fff;border-radius:14px;padding:22px 20px;max-width:330px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)">
     <h2 style="margin:0 0 6px;font-size:17px">نظام فتوح للصيانة</h2>
-    <p style="margin:0 0 12px;color:#64748b;font-size:13px">أدخل الرقم السري عشان تفتح النظام على الجهاز ده</p>
-    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="الرقم السري" style="width:100%;padding:10px;font-size:18px;text-align:center;border:1px solid #dbe2ea;border-radius:10px;letter-spacing:4px;box-sizing:border-box" dir="ltr">
-    <button id="pinGo" class="btn" style="width:100%;margin-top:10px">دخول</button>
-    <div id="pinErr" style="color:#b91c1c;font-size:12px;margin-top:8px;display:none">حصل خطأ. جرّب تاني.</div>
-    <p style="margin:10px 0 0;color:#94a3b8;font-size:11px">لو النظام فتح فاضي، تأكد إنك كاتب نفس الرقم السري بتاع الجهاز التاني واعمل تحديث للصفحة</p>
-  </div>
+    <p style="margin:0 0 12px;color:#64748b;font-size:13px">سجّل دخول بحسابك الشخصي</p>
+    <input id="loginUser" type="text" autocomplete="username" autocapitalize="none" placeholder="اسم المستخدم" style="width:100%;padding:10px;font-size:16px;text-align:center;border:1px solid #dbe2ea;border-radius:10px;box-sizing:border-box;margin-bottom:8px" dir="ltr">
+    <input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة السر" style="width:100%;padding:10px;font-size:16px;text-align:center;border:1px solid #dbe2ea;border-radius:10px;box-sizing:border-box" dir="ltr">
+    <button id="pinGo" type="submit" class="btn" style="width:100%;margin-top:10px">دخول</button>
+    <div id="pinErr" style="color:#b91c1c;font-size:12px;margin-top:8px;display:none">اسم المستخدم أو كلمة السر غلط.</div>
+  </form>
 </div>
 <div id="cloudBar" style="display:none;position:fixed;bottom:10px;left:10px;z-index:998;font-size:12px;padding:4px 12px;border-radius:20px;background:#e2e8f0;color:#475569"></div>
 <div id="uploadBanner" style="display:none;position:fixed;bottom:46px;left:10px;right:10px;z-index:998;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:10px 14px;border-radius:12px;font-size:13px;text-align:center;max-width:520px;margin:0 auto">
   السحابة فاضية وفيه بيانات محفوظة على الجهاز ده. <button id="uploadLocal" class="btn" style="margin-right:8px">ارفع بيانات الجهاز ده للسحابة</button>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
@@ -359,8 +363,10 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "756230061477",
   appId: "1:756230061477:web:1aecf8d1c61f133526bc4c"
 };
-const SHOP_SALT = "fattouh-shop-v1:";
-const SHOP_KEY = "fattouh_shop_id";
+const SHOP_ID = "fattouh-main"; // not a secret: access is controlled by sign-in + membership rules
+const LEGACY_SHOP_KEY = "fattouh_shop_id";
+const USER_DOMAIN = "@staff.fattouh.invalid";
+let ROLE = null;
 let cloud = null;
 let _syncMap = null;
 let _pushTimer = null;
@@ -406,7 +412,7 @@ function cloudPush(){
         if(cur[id] !== prev[id]) ops.push({type:"set", coll:coll, id:id, data:JSON.parse(cur[id])});
       });
       Object.keys(prev).forEach(function(id){
-        if(!(id in cur)) ops.push({type:"del", coll:coll, id:id});
+        if(!(id in cur) && ROLE==="admin") ops.push({type:"del", coll:coll, id:id});
       });
     });
     if(!_syncMap || meta !== _syncMap.meta) ops.push({type:"meta", data:JSON.parse(meta)});
@@ -473,7 +479,6 @@ async function initCloud(shopId){
   if(!cloudEnabled()) return;
   try{
     setCloudBar("جاري الاتصال بالسحابة...", false);
-    firebase.initializeApp(FIREBASE_CONFIG);
     const fs = firebase.firestore();
     try{ await fs.enablePersistence({synchronizeTabs:true}); }catch(e){ console.warn("persistence", e && e.code); }
     cloud = {fs:fs, shopId:shopId, unsub:[]};
@@ -499,24 +504,48 @@ async function initCloud(shopId){
 }
 async function bootCloud(){
   if(!cloudEnabled()) return;
-  const saved = localStorage.getItem(SHOP_KEY);
-  if(saved){ initCloud(saved); return; }
-  const gate = byId("pinGate");
-  gate.style.display = "flex";
-  const go = async function(){
-    const pin = byId("pinInput").value.trim();
-    if(pin.length < 4){ byId("pinInput").focus(); return; }
-    byId("pinGo").disabled = true;
-    try{
-      const shopId = await sha256hex(SHOP_SALT + pin);
-      localStorage.setItem(SHOP_KEY, shopId);
-      gate.style.display = "none";
-      initCloud(shopId);
-    }catch(e){ byId("pinErr").style.display = "block"; byId("pinGo").disabled = false; }
+  try{ localStorage.removeItem(LEGACY_SHOP_KEY); }catch(e){}
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth = firebase.auth();
+  const gate = byId("pinGate"), err = byId("pinErr");
+  byId("loginForm").onsubmit = async function(ev){
+    ev.preventDefault();
+    const u = byId("loginUser").value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,"");
+    const p = byId("loginPass").value;
+    if(!u || !p) return;
+    byId("pinGo").disabled = true; err.style.display = "none";
+    try{ await auth.signInWithEmailAndPassword(u + USER_DOMAIN, p); byId("loginPass").value = ""; }
+    catch(e){ err.style.display = "block"; }
+    byId("pinGo").disabled = false;
   };
-  byId("pinGo").onclick = go;
-  byId("pinInput").addEventListener("keydown", function(e){ if(e.key==="Enter") go(); });
-  setTimeout(function(){ byId("pinInput").focus(); }, 150);
+  auth.onAuthStateChanged(async function(user){
+    if(!user){
+      ROLE = null; document.body.classList.remove("role-staff");
+      (cloud && cloud.unsub || []).forEach(function(f){ try{f();}catch(e){} });
+      gate.style.display = "flex"; return;
+    }
+    try{
+      const fs = firebase.firestore();
+      const m = await fs.collection("shops").doc(SHOP_ID).collection("members").doc(user.uid).get();
+      if(!m.exists || (m.data().role!=="admin" && m.data().role!=="staff")){
+        err.textContent = "الحساب ده مش مضاف على المحل. كلّم المدير."; err.style.display = "block";
+        await auth.signOut(); return;
+      }
+      ROLE = m.data().role;
+      document.body.classList.toggle("role-staff", ROLE==="staff");
+      gate.style.display = "none";
+      addLogout(user);
+      if(ROLE==="staff"){ const nb = document.querySelector('nav.tabs button[data-view="new"]'); if(nb) nb.click(); }
+      initCloud(SHOP_ID);
+    }catch(e){ console.warn("auth/membership", e); err.textContent = "حصل خطأ في الاتصال. جرّب تاني."; err.style.display = "block"; await auth.signOut(); }
+  });
+}
+function addLogout(user){
+  if(byId("logoutBtn")) return;
+  const b = document.createElement("button");
+  b.id = "logoutBtn"; b.className = "btn ghost small"; b.textContent = "خروج (" + (user.email||"").split("@")[0] + ")";
+  b.onclick = function(){ firebase.auth().signOut().then(function(){ location.reload(); }); };
+  const h = document.querySelector("header.app"); if(h) h.appendChild(b);
 }
 const _uploadBtn = byId("uploadLocal");
 if(_uploadBtn) _uploadBtn.onclick = function(){
